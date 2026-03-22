@@ -717,14 +717,14 @@
       <h3>🧮 Poängmodellen</h3>
       <p>Varje spot har en individuellt viktad linjär modell baserad på spotens geografi och exponering mot dominerande väderlägen på Västkusten:</p>
       <div class="formula-box">
-        APELVIKEN: score = 2.0×H + 0.3×W + 0.5×T + cos(dir)<br>
-        RINGENÄS:  score = 2.2×H + 0.2×W + 0.4×T + cos(dir)<br>
-        TYLÖSAND:  score = 2.0×H + 0.4×W + 0.6×T + cos(dir)<br>
-        SKÄRET:    score = 2.5×H + 0.3×W + 0.5×T + cos(dir)<br>
-        MÖLLE:     score = 2.0×H + 0.2×W + 0.7×T + sin(dir)
+        APELVIKEN: score = 2.0×H + 0.3×W + 0.5×T + 1.2×cos(dir − 285°)<br>
+        RINGENÄS:  score = 2.2×H + 0.2×W + 0.4×T + 1.2×cos(dir − 292°)<br>
+        TYLÖSAND:  score = 2.0×H + 0.4×W + 0.6×T + 1.2×cos(dir − 292°)<br>
+        SKÄRET:    score = 2.5×H + 0.3×W + 0.5×T + 1.3×cos(dir − 270°)<br>
+        MÖLLE:     score = 2.0×H + 0.2×W + 0.7×T + 1.4×cos(dir − 337°)
       </div>
-      <p>Där <strong style="color:var(--teal)">H</strong> = våghöjd (m), <strong style="color:var(--teal)">W</strong> = vindstyrka (m/s), <strong style="color:var(--teal)">T</strong> = vågperiod (s), <strong style="color:var(--teal)">dir</strong> = vindriktning i radianer omvandlad till en riktningskomponent (cos/sin) som ger bonus för gynnsamma vindriktningar.</p>
-      <p>Mölle använder sin(dir) istället för cos(dir) eftersom spotens optimala exponering är sydvästlig snarare än västlig.</p>
+      <p>Där <strong style="color:var(--teal)">H</strong> = våghöjd (m), <strong style="color:var(--teal)">W</strong> = vindstyrka (m/s), <strong style="color:var(--teal)">T</strong> = vågperiod (s). Riktningskomponenten <strong style="color:var(--teal)">cos(dir − optimal)</strong> ger +1.0 vid idealvind, 0 vid silovind och −1.0 vid motvind.</p>
+      <p>Optimala vindriktningar per spot bygger på lokal geografi och exponering: Apelviken öppen mot V–NV (285°), Ringenäs och Tylösand mot V–NV (292°), Skäret rakt mot V (270°), Mölle mot NV–N (337°) tack vare Kullabergs skyddande profil mot sydost.</p>
     </div>
 
     <div class="method-section">
@@ -768,12 +768,28 @@ const SPOTS = [
   { key: 'molle',     label: 'Mölle',     lat: 56.28, lon: 12.50 }
 ];
 
+// dirScore(dir, optimal) → +1.0 at ideal direction, 0 at 90°, -1.0 at opposite
+// dir and optimal both in RADIANS (meteorological: wind coming FROM that direction)
+function dirScore(dirRad, optDeg) {
+  const optRad = optDeg * Math.PI / 180;
+  return Math.cos(dirRad - optRad);
+}
+
 const MODELS = {
-  apelviken: d => 2.0*d.wave + 0.3*d.wind + 0.5*d.period + Math.cos(d.dir),
-  ringenas:  d => 2.2*d.wave + 0.2*d.wind + 0.4*d.period + Math.cos(d.dir),
-  tylosand:  d => 2.0*d.wave + 0.4*d.wind + 0.6*d.period + Math.cos(d.dir),
-  skaret:    d => 2.5*d.wave + 0.3*d.wind + 0.5*d.period + Math.cos(d.dir),
-  molle:     d => 2.0*d.wave + 0.2*d.wind + 0.7*d.period + Math.sin(d.dir)
+  // Apelviken – Varberg, öppen mot V-NV, optimal ~285°
+  apelviken: d => 2.0*d.wave + 0.3*d.wind + 0.5*d.period + 1.2*dirScore(d.dir, 285),
+
+  // Ringenäs – Halmstad nord, bäst på V och NV, optimal ~292°
+  ringenas:  d => 2.2*d.wave + 0.2*d.wind + 0.4*d.period + 1.2*dirScore(d.dir, 292),
+
+  // Tylösand – Halmstad, bäst på V och NV, optimal ~292°
+  tylosand:  d => 2.0*d.wave + 0.4*d.wind + 0.6*d.period + 1.2*dirScore(d.dir, 292),
+
+  // Skäret – Båstad, öppen mot V, optimal ~270°
+  skaret:    d => 2.5*d.wave + 0.3*d.wind + 0.5*d.period + 1.3*dirScore(d.dir, 270),
+
+  // Mölle – Kullaberg, skyddat sydost, bäst NV→N, optimal ~337° (mitt emellan 315° och 360°)
+  molle:     d => 2.0*d.wave + 0.2*d.wind + 0.7*d.period + 1.4*dirScore(d.dir, 337)
 };
 
 // Cache for all spot data
